@@ -3037,3 +3037,156 @@ msgstr ""
 msgctxt "#32028"
 msgid "Wikipedia language"
 msgstr ""
+
+# Simkl / sync provider
+msgctxt "#32600"
+msgid "Sync provider"
+msgstr ""
+
+msgctxt "#32601"
+msgid "Use for watched status, resume points, scrobbling and sync"
+msgstr ""
+
+msgctxt "#32602"
+msgid "Simkl API"
+msgstr ""
+
+msgctxt "#32603"
+msgid "Authenticate Simkl account..."
+msgstr ""
+
+msgctxt "#32604"
+msgid "Logout of Simkl account..."
+msgstr ""
+
+msgctxt "#32605"
+msgid "Simkl client ID"
+msgstr ""
+
+msgctxt "#32606"
+msgid "Optional. A built-in client ID is included. Only enter one here to use your own Simkl app instead."
+msgstr ""
+
+msgctxt "#32607"
+msgid "Simkl Authentication"
+msgstr ""
+
+msgctxt "#32608"
+msgid "Go to [B]{}[/B]"
+msgstr ""
+
+msgctxt "#32609"
+msgid "Simkl user account logout"
+msgstr ""
+
+msgctxt "#32610"
+msgid "Do you wish to logout of your Simkl account?"
+msgstr ""
+
+msgctxt "#32611"
+msgid "Successfully logged out of Simkl user account.[CR]To fully revoke access, remove the app from Connected Apps in your simkl.com settings."
+msgstr ""
+
+msgctxt "#32612"
+msgid "Simkl access token not found"
+msgstr ""
+
+msgctxt "#32613"
+msgid "You must authenticate your Simkl account to use this feature."
+msgstr ""
+
+msgctxt "#32614"
+msgid "A Simkl client ID is required. Add one in Settings > Accounts > Simkl API."
+msgstr ""
+
+msgctxt "#32615"
+msgid "Simkl options"
+msgstr ""
+
+msgctxt "#32616"
+msgid "Add to Plan to Watch"
+msgstr ""
+
+msgctxt "#32617"
+msgid "Move to Watching"
+msgstr ""
+
+msgctxt "#32618"
+msgid "Move to On Hold"
+msgstr ""
+
+msgctxt "#32619"
+msgid "Move to Dropped"
+msgstr ""
+
+msgctxt "#32620"
+msgid "Move to Completed"
+msgstr ""
+
+msgctxt "#32621"
+msgid "Remove from Simkl list"
+msgstr ""
+
+msgctxt "#32622"
+msgid "Rate on Simkl"
+msgstr ""
+
+msgctxt "#32623"
+msgid "Remove Simkl rating"
+msgstr ""
+
+msgctxt "#32624"
+msgid "Remove resume point"
+msgstr ""
+
+msgctxt "#32625"
+msgid "Simkl updated successfully"
+msgstr ""
+
+msgctxt "#32626"
+msgid "Simkl sync failed!"
+msgstr ""
+
+msgctxt "#32627"
+msgid "Refresh Simkl sync data..."
+msgstr ""
+
+msgctxt "#32628"
+msgid "Accounts"
+msgstr ""
+
+msgctxt "#32629"
+msgid "Simkl authorised successfully"
+msgstr ""
+
+msgctxt "#32631"
+msgid "Trakt"
+msgstr ""
+
+msgctxt "#32632"
+msgid "Choose which service is used for watched indicators, resume points, scrobbling and the item sync context menu. Trakt lists remain available either way."
+msgstr ""
+
+msgctxt "#32633"
+msgid "Simkl"
+msgstr ""
+
+msgctxt "#32630"
+msgid "The Simkl code expired before it was entered. Please try again."
+msgstr ""
+
+msgctxt "#32634"
+msgid "Couldn't get a sign-in code from Simkl."
+msgstr ""
+
+msgctxt "#32635"
+msgid "No response from Simkl. Check your internet connection."
+msgstr ""
+
+msgctxt "#32636"
+msgid "Then press [B]Allow[/B] on the Simkl page."
+msgstr ""
+
+msgctxt "#32637"
+msgid "Simkl rejected the sign-in."
+msgstr ""
