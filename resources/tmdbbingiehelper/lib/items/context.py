@@ -16,6 +16,16 @@ CONTEXT_MENU_ITEMS = {
     '$ADDON[plugin.video.tmdb.bingie.helper 32295]': {
         'command': 'RunScript(plugin.video.tmdb.bingie.helper,sync_trakt,{})',
         'setting': 'contextmenu_sync_trakt',
+        'provider': 'trakt',
+        'season': {'tmdb_type': 'tv', 'tmdb_id': '{tmdb_id}', 'season': '{season}'},
+        'episode': {'tmdb_type': 'tv', 'tmdb_id': '{tmdb_id}', 'season': '{season}', 'episode': '{episode}'},
+        'other': {'tmdb_type': '{tmdb_type}', 'tmdb_id': '{tmdb_id}'}
+    },
+    # Simkl Options
+    '$ADDON[plugin.video.tmdb.bingie.helper 32615]': {
+        'command': 'RunScript(plugin.video.tmdb.bingie.helper,sync_simkl,{})',
+        'setting': 'contextmenu_sync_simkl',
+        'provider': 'simkl',
         'season': {'tmdb_type': 'tv', 'tmdb_id': '{tmdb_id}', 'season': '{season}'},
         'episode': {'tmdb_type': 'tv', 'tmdb_id': '{tmdb_id}', 'season': '{season}', 'episode': '{episode}'},
         'other': {'tmdb_type': '{tmdb_type}', 'tmdb_id': '{tmdb_id}'}
@@ -76,6 +86,15 @@ class ContextMenu():
         }
         self.mediatype = self._li.infolabels.get('mediatype')
 
+    @property
+    def sync_provider(self):
+        try:
+            return self._sync_provider
+        except AttributeError:
+            from tmdbbingiehelper.lib.addon.provider import get_sync_provider
+            self._sync_provider = get_sync_provider()
+            return self._sync_provider
+
     def get(self, context=None):
         context = context or CONTEXT_MENU_ITEMS
         return [(name, str(item)) for name, item in (
@@ -88,6 +107,9 @@ class ContextMenu():
             return
 
         if not get_setting(mediatypes['setting']):
+            return
+
+        if mediatypes.get('provider') and mediatypes['provider'] != self.sync_provider:
             return
 
         item = {}

@@ -7,7 +7,11 @@ from tmdbbingiehelper.lib.script.method.decorators import is_in_kwargs, get_tmdb
 @is_in_kwargs({'tmdb_type': ['movie', 'tv']})
 @get_tmdb_id
 def sync_trakt(tmdb_type=None, tmdb_id=None, season=None, episode=None, sync_type=None, **kwargs):
-    """ Open sync trakt menu for item """
+    """ Open sync trakt menu for item (or Simkl menu when Simkl is the selected sync provider) """
+    from tmdbbingiehelper.lib.addon.provider import is_simkl
+    if is_simkl():
+        from tmdbbingiehelper.lib.script.sync.simkl import sync_simkl_item
+        return sync_simkl_item(tmdb_type=tmdb_type, tmdb_id=tmdb_id, season=season, episode=episode, sync_type=sync_type)
     from tmdbbingiehelper.lib.script.sync.menu import sync_trakt_item
     sync_trakt_item(tmdb_type=tmdb_type, tmdb_id=tmdb_id, season=season, episode=episode, sync_type=sync_type)
 
