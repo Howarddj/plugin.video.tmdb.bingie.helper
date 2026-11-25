@@ -109,6 +109,16 @@ class Script(object):
             lambda **kwargs: importmodule('tmdbbingiehelper.lib.api.trakt.api', 'TraktAPI')(force=True),
         'revoke_trakt':
             lambda **kwargs: importmodule('tmdbbingiehelper.lib.api.trakt.api', 'TraktAPI')().logout(),
+
+        # Simkl Utils
+        'sync_simkl':
+            lambda **kwargs: importmodule('tmdbbingiehelper.lib.script.method.simkl', 'sync_simkl')(**kwargs),
+        'refresh_simkl_sync':
+            lambda **kwargs: importmodule('tmdbbingiehelper.lib.script.method.simkl', 'refresh_simkl_sync')(**kwargs),
+        'authenticate_simkl':
+            lambda **kwargs: importmodule('tmdbbingiehelper.lib.script.method.simkl', 'authenticate_simkl')(**kwargs),
+        'revoke_simkl':
+            lambda **kwargs: importmodule('tmdbbingiehelper.lib.script.method.simkl', 'revoke_simkl')(**kwargs),
             
         # Wikipedia Settings  
         'set_language':
