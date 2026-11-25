@@ -2,7 +2,8 @@ from tmdbbingiehelper.lib.files.ftools import cached_property
 
 
 class TraktPlayData():
-    def __init__(self, pauseplayprogress=False, watchedindicators=False, unwatchedepisodes=False, traktepisodetypes=True):
+    def __init__(self, pauseplayprogress=False, watchedindicators=False, unwatchedepisodes=False, traktepisodetypes=True, provider='trakt'):
+        self._provider = provider  # 'trakt' or 'simkl' -- simkl uses SimklSyncData with the same getters
         self._pauseplayprogress = pauseplayprogress  # Set play progress using paused at position
         self._watchedindicators = watchedindicators  # Set watched status and playcount
         self._unwatchedepisodes = unwatchedepisodes  # Set unwatched episode count to total episode count for unwatched tvshows (if false)
@@ -23,7 +24,14 @@ class TraktPlayData():
         return api
 
     @cached_property
+    def simkl_api(self):
+        from tmdbbingiehelper.lib.api.simkl.api import SimklAPI
+        return SimklAPI()
+
+    @cached_property
     def trakt_syncdata(self):
+        if self._provider == 'simkl':
+            return self.simkl_api.simkl_syncdata
         return self.trakt_api.trakt_syncdata
 
     @cached_property
@@ -61,6 +69,8 @@ class TraktPlayData():
 
     @is_sync
     def set_episode_type(self, li):
+        if self._provider == 'simkl':
+            return
         if not self._traktepisodetypes:
             return
         if li.infolabels.get('mediatype') != 'episode':

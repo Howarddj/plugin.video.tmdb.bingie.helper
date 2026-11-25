@@ -18,6 +18,7 @@ class CronJobMonitor(SafeThread):
         self._do_delete_old_databases()
         self._do_recache_kodidb()
         self._do_trakt_authorization()
+        self._do_simkl_authorization()
 
     def _on_poll(self):
         self._do_library_update_check()
@@ -46,6 +47,13 @@ class CronJobMonitor(SafeThread):
             return
         from tmdbbingiehelper.lib.script.method.trakt import get_stats
         get_stats()
+
+    def _do_simkl_authorization(self):
+        from tmdbbingiehelper.lib.addon.provider import is_simkl
+        if not is_simkl():
+            return
+        from tmdbbingiehelper.lib.script.method.simkl import simkl_authorization_check
+        simkl_authorization_check()
 
     def _do_reset_trakt_lastactivities(self):
         from bingie.window import get_property

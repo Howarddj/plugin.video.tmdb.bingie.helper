@@ -95,6 +95,13 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
     @cached_property
     def trakt_playdata(self):
         from tmdbbingiehelper.lib.items.trakt import TraktPlayData
+        from tmdbbingiehelper.lib.addon.provider import is_simkl
+        if is_simkl():
+            return TraktPlayData(
+                watchedindicators=get_setting('simkl_watchedindicators'),
+                pauseplayprogress=get_setting('simkl_playprogress'),
+                traktepisodetypes=False,
+                provider='simkl')
         return TraktPlayData(
             watchedindicators=get_setting('trakt_watchedindicators'),
             pauseplayprogress=get_setting('trakt_playprogress'),
