@@ -47,6 +47,40 @@ class PlayerScrobbler():
 
         return wrapper
 
+    def is_simkl_authorized(func):
+        """ decorator to check that simkl is the sync provider and is authorized """
+
+        def wrapper(self, *args, **kwargs):
+            if not self.is_simkl:
+                return
+            if not get_setting('simkl_scrobbling'):
+                return
+            if not self.simkl_api or not self.simkl_api.is_authorized:
+                return
+            if not self.trakt_item:
+                return
+            return func(self, *args, **kwargs)
+
+        return wrapper
+
+    @property
+    def is_simkl(self):
+        try:
+            return self._is_simkl
+        except AttributeError:
+            from tmdbbingiehelper.lib.addon.provider import is_simkl
+            self._is_simkl = is_simkl()
+            return self._is_simkl
+
+    @property
+    def simkl_api(self):
+        try:
+            return self._simkl_api
+        except AttributeError:
+            from tmdbbingiehelper.lib.api.simkl.api import SimklAPI
+            self._simkl_api = SimklAPI() if self.is_simkl else None
+            return self._simkl_api
+
     def is_scrobbling(func):
         """ decorator to check if available item should be scrobbled """
 
@@ -134,13 +168,44 @@ class PlayerScrobbler():
         )
 
     @is_scrobbling
+    @is_simkl_authorized
+    def simkl_scrobbling(self, method):
+        """ Simkl scrobble API uses the same body as Trakt: movie/show+episode + progress """
+        if method not in ('start', 'pause', 'stop'):
+            return
+        postdata = {}
+        postdata.update(self.trakt_item)
+        postdata['progress'] = round(self.progress, 2)
+        self.simkl_api.post_response('scrobble', method, postdata=postdata)
+        if method == 'stop':
+            from tmdbbingiehelper.lib.api.simkl.sync import SimklSyncData
+            SimklSyncData.reset_lastactivities()  # Pick up new watched state / resume point on next listing
+
+    def scrobble(self, method):
+        if self.is_simkl:
+            return self.simkl_scrobbling(method)
+        if method == 'pause':
+            return
+        return self.trakt_scrobbling(method)
+
+    @is_scrobbling
     def start(self, tmdb_type, tmdb_id):
         if self.started or self.stopped:
             return
         if not self.is_match(tmdb_type, tmdb_id):
             return self.stop(tmdb_type, tmdb_id)
-        self.trakt_scrobbling('start')
+        self.scrobble('start')
         self.started = True
+
+    @is_scrobbling
+    def pause(self, tmdb_type, tmdb_id):
+        """ Simkl only: save a resumable pause point. Resuming sends start again. """
+        if not self.is_simkl or not self.started or self.stopped:
+            return
+        if not self.is_match(tmdb_type, tmdb_id):
+            return
+        self.scrobble('pause')
+        self.started = False
 
     @is_scrobbling
     def stop(self, tmdb_type, tmdb_id):
@@ -148,7 +213,7 @@ class PlayerScrobbler():
             return
         if not self.is_match(tmdb_type, tmdb_id):
             return
-        self.trakt_scrobbling('stop') if not self.syncing else None
+        self.scrobble('stop') if not self.syncing else None
         self.set_kodi_watched()
         self.update_stats()
         # TODO: Decide if we allow further scrobbling of item if restarted after stopped
@@ -159,6 +224,8 @@ class PlayerScrobbler():
     @is_scrobbling
     @is_trakt_authorized
     def update_stats(self):
+        if self.is_simkl:
+            return
         from tmdbbingiehelper.lib.script.method.trakt import get_stats
         from tmdbbingiehelper.lib.addon.consts import LASTACTIVITIES_DATA
         get_property(LASTACTIVITIES_DATA, clear_property=True)
@@ -430,6 +497,9 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
     def onPlayBackResumed(self):
         self.scrobbler_start()
 
+    def onPlayBackPaused(self):
+        self.scrobbler_pause()
+
     def reset_player_item(self):
         self.player_item = PlayerItem(self)
 
@@ -445,6 +515,12 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         if not self.scrobbler:
             return
         self.scrobbler.start(self.tmdb_type, self.tmdb_id)
+
+    def scrobbler_pause(self):
+        if not self.scrobbler:
+            return
+        self.update_time()
+        self.scrobbler.pause(self.tmdb_type, self.tmdb_id)
 
     def scrobbler_stop(self):
         if not self.scrobbler:
