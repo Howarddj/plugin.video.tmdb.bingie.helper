@@ -51,6 +51,7 @@ class PermissionHandler:
         'tmdb': 2 ** 4,
         'trakt': 2 ** 5,
         'tvdb': 2 ** 6,
+        'simkl': 2 ** 7,
     }
 
     _PERMISSION_TYPES = {
@@ -59,6 +60,7 @@ class PermissionHandler:
         'omdb': 'omdb_apikey_access',
         'trakt': 'trakt_token_access',
         'tvdb': 'tvdb_token_access',
+        'simkl': 'simkl_token_access',
     }
 
     def __init__(self):
