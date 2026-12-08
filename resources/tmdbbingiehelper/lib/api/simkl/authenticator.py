@@ -10,9 +10,10 @@ from tmdbbingiehelper.lib.addon.plugin import get_localized, ADDONPATH, KeyGette
 from tmdbbingiehelper.lib.addon.logger import kodi_log
 from tmdbbingiehelper.lib.api.simkl.token import SimklStoredAccessToken
 from tmdbbingiehelper.lib.files.locker import mutexlock
+from tmdbbingiehelper.lib.addon.qrlogin import QRCodeLoginMixin
 
 
-class SimklAuthenticator:
+class SimklAuthenticator(QRCodeLoginMixin):
 
     state = None
     error = None
@@ -88,19 +89,28 @@ class SimklAuthenticator:
     def verification_url_complete(self):
         return self.get_key(self.code, 'verification_uri_complete')
 
+    qrcode_service = 'Simkl'
+
+    @cached_property
+    def qrcode_url(self):
+        return self.verification_url_complete or self.verification_url
+
     @cached_property
     def auth_dialog_head(self):
         return get_localized(32607)
 
     @cached_property
     def auth_dialog_text(self):
-        text = f'{get_localized(32608).format(self.verification_url)}\n{get_localized(32095)}: [B]{self.user_code}[/B]'
+        goto = get_localized(32638 if self.qrcode else 32608).format(self.verification_url)
+        text = f'{goto}\n{get_localized(32095)}: [B]{self.user_code}[/B]'
         return f'{text}\n{get_localized(32636)}'
 
     @cached_property
     def auth_dialog(self):
+        self.set_login_properties()  # Set before the dialog opens so the skin can read them on load
         auth_dialog = DialogProgress()
         auth_dialog.create(self.auth_dialog_head, self.auth_dialog_text)
+        self.qrcode_create()
         return auth_dialog
 
     @property
@@ -122,6 +132,7 @@ class SimklAuthenticator:
         self.auth_dialog.update(self.auth_dialog_progress)
 
     def auth_dialog_close(self):
+        self.qrcode_close()
         self.auth_dialog.close()
         self.auth_dialog_route()
 

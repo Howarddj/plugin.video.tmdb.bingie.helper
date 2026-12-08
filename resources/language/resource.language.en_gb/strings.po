@@ -3190,3 +3190,7 @@ msgstr ""
 msgctxt "#32637"
 msgid "Simkl rejected the sign-in."
 msgstr ""
+
+msgctxt "#32638"
+msgid "Scan the QR code, or go to [B]{}[/B]"
+msgstr ""

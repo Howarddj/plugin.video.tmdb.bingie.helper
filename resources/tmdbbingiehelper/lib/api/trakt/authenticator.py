@@ -6,13 +6,16 @@ from tmdbbingiehelper.lib.addon.plugin import get_localized
 from tmdbbingiehelper.lib.addon.logger import kodi_log
 from tmdbbingiehelper.lib.api.trakt.token import KeyGetter, TraktStoredAccessToken
 from tmdbbingiehelper.lib.files.locker import mutexlock
+from tmdbbingiehelper.lib.addon.qrlogin import QRCodeLoginMixin
 
 
-class TraktAuthenticator:
+class TraktAuthenticator(QRCodeLoginMixin):
 
     state = None
     progress = 0
     interval_default = 5
+    verification_url_default = 'https://trakt.tv/activate'
+    qrcode_service = 'Trakt'
 
     def __init__(self, trakt_api):
         self.trakt_api = trakt_api
@@ -74,17 +77,31 @@ class TraktAuthenticator:
         return self.get_key(self.code, 'interval') or self.interval_default
 
     @cached_property
+    def verification_url(self):
+        return self.get_key(self.code, 'verification_url') or self.verification_url_default
+
+    @cached_property
+    def qrcode_url(self):
+        """ trakt.tv/activate/<code> opens the activate page with the code already filled in """
+        if not self.user_code:
+            return
+        return f'{self.verification_url.rstrip("/")}/{self.user_code}'
+
+    @cached_property
     def auth_dialog_head(self):
         return get_localized(32097)
 
     @cached_property
     def auth_dialog_text(self):
-        return f'{get_localized(32096)}\n{get_localized(32095)}: [B]{self.user_code}[/B]'
+        goto = get_localized(32638).format(self.verification_url) if self.qrcode else get_localized(32096)
+        return f'{goto}\n{get_localized(32095)}: [B]{self.user_code}[/B]'
 
     @cached_property
     def auth_dialog(self):
+        self.set_login_properties()  # Set before the dialog opens so the skin can read them on load
         auth_dialog = DialogProgress()
         auth_dialog.create(self.auth_dialog_head, self.auth_dialog_text)
+        self.qrcode_create()
         return auth_dialog
 
     @property
@@ -105,6 +122,7 @@ class TraktAuthenticator:
         self.auth_dialog.update(self.auth_dialog_progress)
 
     def auth_dialog_close(self):
+        self.qrcode_close()
         self.auth_dialog.close()
         self.auth_dialog_route()
 
