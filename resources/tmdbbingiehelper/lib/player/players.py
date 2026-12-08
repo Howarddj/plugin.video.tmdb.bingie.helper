@@ -13,6 +13,36 @@ from tmdbbingiehelper.lib.addon.logger import kodi_log
 from tmdbbingiehelper.lib.addon.thread import SafeThread
 
 
+_ADDON_INFO_CACHE = {}
+
+# Item keys that only arrive from the threaded external id lookup (Trakt)
+EXTERNAL_ID_KEYS = {'imdb', 'tvdb', 'trakt', 'slug', 'eptvdb', 'epimdb', 'eptrakt', 'epslug', 'epid'}
+
+
+def get_addon_info(addon_id, info):
+    """ Cache xbmcaddon.Addon lookups - each Addon() call is a round trip to Kodi and players need it several times """
+    key = (addon_id, info)
+    try:
+        return _ADDON_INFO_CACHE[key]
+    except KeyError:
+        pass
+    try:
+        value = KodiAddon(addon_id).getAddonInfo(info) if addon_id else ''
+    except RuntimeError:
+        value = ''
+    _ADDON_INFO_CACHE[key] = value
+    return value
+
+
+class NoProgressDialog():
+    """ Stand-in for the background progress bar so no extra window opens while we gather details """
+    def update(self, *args, **kwargs):
+        return
+
+    def close(self):
+        return
+
+
 class PlayerHacks():
 
     @staticmethod
@@ -86,9 +116,8 @@ class PlayerHacks():
             kodi_log(['lib.player.players - stopping dummy file timeout\n', path], 1)
             return -1
 
-        # Added delay
-        from tmdbbingiehelper.lib.addon.dialog import BusyDialog
-        with BusyDialog(False if delay_wait < 1 else True):
+        # Added delay (no busy dialog window - it only adds another window load before the external player opens)
+        if delay_wait > 0:
             Monitor().waitForAbort(delay_wait)
 
         # Success
@@ -125,6 +154,9 @@ class PlayerMethods():
     def get_local_item(self):
         if not get_setting('default_player_kodi', 'int'):
             return []
+        from tmdbbingiehelper.lib.addon.plugin import get_condvisibility
+        if not get_condvisibility('Library.HasContent(Movies)' if self.tmdb_type == 'movie' else 'Library.HasContent(TVShows)'):
+            return []  # Nothing in the library to play so skip the database lookups
         file = self.get_local_movie() if self.tmdb_type == 'movie' else self.get_local_episode()
         if not file:
             return []
@@ -151,12 +183,21 @@ class PlayerMethods():
         return self.get_local_file(k_db.get_info('file', fuzzy_match=False, dbid=dbid))
 
     def get_local_episode(self):
-        self.set_external_ids(required=True)  # Note: Don't forget about libraries that need TVDB ids from Trakt!!! Need to join ID lookup thread here!!!
-        dbid = KodiLibrary(dbtype='tvshow').get_info(
-            'dbid', fuzzy_match=False,
-            tmdb_id=self.item.get('tmdb'),
-            tvdb_id=self.item.get('tvdb'),
-            imdb_id=self.item.get('imdb'))
+        def _get_dbid():
+            return KodiLibrary(dbtype='tvshow').get_info(
+                'dbid', fuzzy_match=False,
+                tmdb_id=self.item.get('tmdb'),
+                tvdb_id=self.item.get('tvdb'),
+                imdb_id=self.item.get('imdb'))
+
+        # Try the ids we already have first so we don't wait on the (possibly slow) Trakt external id lookup
+        dbid = _get_dbid()
+        if not dbid:
+            # Note: Don't forget about libraries that need TVDB ids from Trakt!!! Need to join ID lookup thread here!!!
+            self.set_external_ids(required=True)
+            dbid = _get_dbid()
+        if not dbid:
+            return
         return self.get_local_file(KodiLibrary(dbtype='episode', tvshowid=dbid).get_info(
             'file', season=self.item.get('season'), episode=self.item.get('episode')))
 
@@ -222,9 +263,23 @@ class PlayerMethods():
 
     def get_dialog_players(self):
 
+        joined_ids = []
+
+        def _join_external_ids(keys):
+            """ Only wait on the external id lookup when a player actually asserts an id we don't have yet """
+            if joined_ids:
+                return
+            for i in keys:
+                k = i[1:] if i.startswith('!') else i
+                if k in EXTERNAL_ID_KEYS and (not self.item.get(k) or self.item.get(k) == 'None'):
+                    joined_ids.append(True)
+                    self.set_external_ids(required=True)
+                    return
+
         def _check_assert(keys=tuple()):
             if not self.item:
                 return True  # No item so no need to assert values as we're only building to choose default player
+            _join_external_ids(keys)
             for i in keys:
                 if i.startswith('!'):  # Inverted assert check for NOT value
                     if self.item.get(i[1:]) and self.item.get(i[1:]) != 'None':
@@ -234,10 +289,21 @@ class PlayerMethods():
                         return False  # Key didn't have a value so player fails assert check
             return True  # Player passed the assert check
 
-        dialog_play = self.get_local_item()
+        # Look up the local library item while the player files load and get sorted
+        local_item = []
+
+        def _get_local_item():
+            local_item.extend(self.get_local_item() or [])
+
+        thread_local = SafeThread(target=_get_local_item)
+        thread_local.start()
+        players_prioritised = self.players_prioritised
+        thread_local.join()
+
+        dialog_play = local_item
         dialog_search = []
 
-        for file, player in self.players_prioritised:
+        for file, player in players_prioritised:
 
             if player.get('disabled', '').lower() == 'true':
                 continue  # Skip disabled players
@@ -288,7 +354,7 @@ class PlayerMethods():
             'language': player.get('language'),
             'name': f'{name} {player.get("name")}',
             'plugin_name': player.get('plugin'),
-            'plugin_icon': player.get('icon', '').format(ADDONPATH) or KodiAddon(player.get('plugin', '')).getAddonInfo('icon'),
+            'plugin_icon': player.get('icon', '').format(ADDONPATH) or get_addon_info(player.get('plugin', ''), 'icon'),
             'fallback': player.get('fallback', {}).get(mode),
             'actions': player.get(mode)}
 
@@ -423,8 +489,7 @@ class PlayerProperties():
         try:
             return self._p_dialog
         except AttributeError:
-            from tmdbbingiehelper.lib.addon.dialog import ProgressDialog
-            self._p_dialog = ProgressDialog('TMDbBingieHelper', f'{get_localized(32374)}...', total=3)
+            self._p_dialog = NoProgressDialog()
             return self._p_dialog
 
 
@@ -458,6 +523,7 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
 
         self.is_strm = islocal
         self.current_player = {}
+        self.browsed_folders = False
 
     def select_player(self, detailed=True, clear_player=False, header=get_localized(32042), combined=False):
         """ Returns user selected player via dialog - detailed bool switches dialog style """
@@ -476,6 +542,9 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
                 (x, i) for x, i in enumerate(dialog_players)
                 if plugin_name in [i.get('plugin_name'), i.get('name')]]  # Need to compare name too for single special items like Play with Kodi or UpnP
 
+            if len(player_options) == 1:  # Only one option for this plugin so don't open a second dialog
+                return player_options[0][0]
+
             x = _select_standard([i for _, i in player_options])
             if x == -1:
                 return -1
@@ -487,7 +556,7 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
             combined_list = []
             for i in dialog_players:
                 combined_item = {
-                    'label': i.get('name') if i['plugin_name'] == 'xbmc.core' else KodiAddon(i['plugin_name']).getAddonInfo('name'),
+                    'label': i.get('name') if i['plugin_name'] == 'xbmc.core' else get_addon_info(i['plugin_name'], 'name'),
                     'label2': i['plugin_name'],
                     'art': {'thumb': i.get('plugin_icon')}}
                 if combined_item in combined_list:
@@ -665,6 +734,7 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
             # Get the next folder from the plugin
             str_fmt_map = self.string_format_map(path[0])
             self.action_log += ('FOLDER: ', str_fmt_map, '\n', 'ACTION: ', action, '\n')
+            self.browsed_folders = True  # External plugin was asked for a folder so it may have rewritten our path history
             folder = get_directory(str_fmt_map)
 
             # Kill our keyboard inputter thread
@@ -915,8 +985,10 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
         kodi_log(self.action_log, 2)
         self.action_log = []
 
-        # Reset folder hack
-        self.update_listing_hack(folder_path=folder_path, reset_focus=reset_focus)
+        # Reset folder hack - only needed if we listed folders from the external plugin (search players).
+        # Direct play players (e.g. Seren / Prism play_movie strings) skip it and its 2 second wait.
+        if self.browsed_folders:
+            self.update_listing_hack(folder_path=folder_path, reset_focus=reset_focus)
 
         # Check we have an actual path to open
         if not listitem.getPath() or listitem.getPath() == PLUGINPATH:
